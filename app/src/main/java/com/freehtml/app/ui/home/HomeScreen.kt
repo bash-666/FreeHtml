@@ -18,6 +18,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,6 +60,8 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun HomeScreen(
+    externalUri: Uri? = null,
+    externalRequestId: Int = 0,
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
     incognito: Boolean,
@@ -108,29 +111,46 @@ fun HomeScreen(
         return displayName to type
     }
 
+    fun openUri(uri: Uri) {
+        val (displayName, type) = resolveDocument(uri)
+        if (type == null) {
+            showMessage(resources.getString(R.string.unsupported_file, displayName))
+        } else {
+            // External "Open with" grants may not be persistable; these
+            // helpers already swallow that failure.
+            if (type.isEditable) {
+                context.persistReadWritePermission(uri)
+            } else {
+                context.persistReadPermission(uri)
+            }
+            recordRecentFile(
+                RecentFile(
+                    uri = uri.toString(),
+                    displayName = displayName,
+                    type = type,
+                ),
+            )
+            navController.navigate(EditorDestination.createRoute(uri.toString())) {
+                launchSingleTop = true
+            }
+        }
+    }
+
     val openDocumentLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri ->
-        if (uri != null) {
-            val (displayName, type) = resolveDocument(uri)
-            if (type == null) {
-                showMessage(resources.getString(R.string.unsupported_file, displayName))
-            } else {
-                if (type.isEditable) {
-                    context.persistReadWritePermission(uri)
-                } else {
-                    context.persistReadPermission(uri)
-                }
-                recordRecentFile(
-                    RecentFile(
-                        uri = uri.toString(),
-                        displayName = displayName,
-                        type = type,
-                    ),
-                )
-                navController.navigate(EditorDestination.createRoute(uri.toString()))
-            }
-        }
+        if (uri != null) openUri(uri)
+    }
+
+    // File received from Android's "Open with" chooser. Handled once per
+    // request so rotating or returning home does not reopen it.
+    var handledExternalRequest by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(externalUri, externalRequestId) {
+        val uri = externalUri ?: return@LaunchedEffect
+        val request = "$externalRequestId:$uri"
+        if (handledExternalRequest == request) return@LaunchedEffect
+        handledExternalRequest = request
+        openUri(uri)
     }
 
     val createDocumentLauncher = rememberLauncherForActivityResult(

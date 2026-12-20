@@ -103,6 +103,14 @@
     <string name="settings_open_source_description">O FreeHtml é gratuito, sem anúncios e de código aberto. Se for útil para você, pode acompanhar o projeto no GitHub.</string>
     <string name="settings_github">Ver no GitHub</string>
     <string name="settings_version">Versão %1$s (%2$d)</string>
+    <string name="settings_check_updates">Procurar atualizações</string>
+    <string name="settings_checking_updates">Procurando…</string>
+    <string name="settings_update_available">Atualização disponível: %1$s</string>
+    <string name="settings_update_install">Baixar e instalar</string>
+    <string name="settings_up_to_date">Você já tem a versão mais recente</string>
+    <string name="settings_update_error">Não foi possível procurar atualizações</string>
+    <string name="settings_update_permission">Permita instalar apps pelo FreeHtml e tente de novo</string>
+    <string name="settings_downloading_update">Baixando…</string>
 
     <string name="settings_incognito_title">Modo anônimo</string>
     <string name="settings_incognito_description">Não guarda arquivos no histórico e não grava as alterações no disco.</string>

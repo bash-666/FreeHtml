@@ -38,6 +38,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,6 +56,9 @@ import com.freehtml.app.BuildConfig
 import com.freehtml.app.R
 import com.freehtml.app.data.model.LanguageMode
 import com.freehtml.app.data.model.ThemeMode
+import com.freehtml.app.data.update.UpdateChecker
+import com.freehtml.app.data.update.UpdateResult
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
@@ -130,6 +135,7 @@ fun SettingsScreen(
         }
         item {
             AboutCard(
+                onShowMessage = onShowMessage,
                 onOpenGithub = {
                     openUrl(context, GITHUB_URL) {
                         onShowMessage(linkError)
@@ -300,7 +306,18 @@ private fun HistoryCard(
 }
 
 @Composable
-private fun AboutCard(onOpenGithub: () -> Unit) {
+private fun AboutCard(
+    onShowMessage: (String) -> Unit,
+    onOpenGithub: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    var downloading by remember { mutableStateOf(false) }
+    var availableUpdate by remember { mutableStateOf<UpdateResult.Available?>(null) }
+    val upToDateMessage = stringResource(R.string.settings_up_to_date)
+    val errorMessage = stringResource(R.string.settings_update_error)
+    val permissionMessage = stringResource(R.string.settings_update_permission)
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -337,6 +354,31 @@ private fun AboutCard(onOpenGithub: () -> Unit) {
             ) {
                 Text(text = stringResource(R.string.settings_github))
             }
+            Button(
+                onClick = {
+                    checking = true
+                    scope.launch {
+                        when (val result = UpdateChecker.checkForUpdate()) {
+                            is UpdateResult.Available -> availableUpdate = result
+                            UpdateResult.UpToDate -> onShowMessage(upToDateMessage)
+                            UpdateResult.Error -> onShowMessage(errorMessage)
+                        }
+                        checking = false
+                    }
+                },
+                enabled = !checking && !downloading,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = stringResource(
+                        if (checking) {
+                            R.string.settings_checking_updates
+                        } else {
+                            R.string.settings_check_updates
+                        },
+                    ),
+                )
+            }
             Text(
                 text = stringResource(
                     R.string.settings_version,
@@ -346,6 +388,65 @@ private fun AboutCard(onOpenGithub: () -> Unit) {
                 style = MaterialTheme.typography.labelSmall,
             )
         }
+    }
+
+    availableUpdate?.let { update ->
+        AlertDialog(
+            onDismissRequest = { if (!downloading) availableUpdate = null },
+            title = {
+                Text(
+                    text = stringResource(
+                        R.string.settings_update_available,
+                        update.versionName,
+                    ),
+                )
+            },
+            text = {
+                if (update.notes.isNotEmpty()) {
+                    Text(text = update.notes)
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !downloading,
+                    onClick = {
+                        if (!UpdateChecker.canInstall(context)) {
+                            UpdateChecker.requestInstallPermission(context)
+                            onShowMessage(permissionMessage)
+                        } else {
+                            downloading = true
+                            scope.launch {
+                                val ok = UpdateChecker.downloadAndInstall(context, update)
+                                downloading = false
+                                if (ok) {
+                                    availableUpdate = null
+                                } else {
+                                    onShowMessage(errorMessage)
+                                }
+                            }
+                        }
+                    },
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (downloading) {
+                                R.string.settings_downloading_update
+                            } else {
+                                R.string.settings_update_install
+                            },
+                        ),
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !downloading,
+                    onClick = { availableUpdate = null },
+                ) {
+                    Text(text = stringResource(R.string.cancel))
+                }
+            },
+        )
     }
 }
 

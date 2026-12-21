@@ -21,7 +21,9 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Refresh
+import com.freehtml.app.ui.icons.Redo
 import com.freehtml.app.ui.icons.Save
+import com.freehtml.app.ui.icons.Undo
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -73,6 +75,14 @@ internal fun EditorContent(
     onSearchPrev: () -> Unit,
     onSearchNext: () -> Unit,
     onSearchClose: () -> Unit,
+    replaceQuery: String,
+    onReplaceQueryChange: (String) -> Unit,
+    onReplaceCurrent: () -> Unit,
+    onReplaceAll: () -> Unit,
+    canUndo: Boolean,
+    canRedo: Boolean,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
     onTabSelected: (EditorTab) -> Unit,
     onCopy: () -> Unit,
     onShare: () -> Unit,
@@ -129,6 +139,10 @@ internal fun EditorContent(
                 onInspect = onInspect,
                 onReload = onReload,
                 onFullscreen = onFullscreen,
+                canUndo = canUndo,
+                canRedo = canRedo,
+                onUndo = onUndo,
+                onRedo = onRedo,
             )
 
             FileInfoStrip(
@@ -148,6 +162,12 @@ internal fun EditorContent(
                     onPrev = onSearchPrev,
                     onNext = onSearchNext,
                     onClose = onSearchClose,
+                    replaceQuery = replaceQuery,
+                    onReplaceQueryChange = onReplaceQueryChange,
+                    onReplaceCurrent = onReplaceCurrent,
+                    onReplaceAll = onReplaceAll,
+                    showReplace = selectedTab == EditorTab.EDIT.ordinal &&
+                        uiState.isEditable,
                 )
             }
             }
@@ -274,7 +294,13 @@ private fun SearchBar(
     onPrev: () -> Unit,
     onNext: () -> Unit,
     onClose: () -> Unit,
+    replaceQuery: String = "",
+    onReplaceQueryChange: (String) -> Unit = {},
+    onReplaceCurrent: () -> Unit = {},
+    onReplaceAll: () -> Unit = {},
+    showReplace: Boolean = false,
 ) {
+    Column {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -323,6 +349,32 @@ private fun SearchBar(
             )
         }
     }
+    if (showReplace) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            OutlinedTextField(
+                value = replaceQuery,
+                onValueChange = onReplaceQueryChange,
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                placeholder = {
+                    Text(text = stringResource(R.string.editor_replace_hint))
+                },
+            )
+            TextButton(onClick = onReplaceCurrent, enabled = resultCount > 0) {
+                Text(text = stringResource(R.string.editor_replace))
+            }
+            TextButton(onClick = onReplaceAll, enabled = resultCount > 0) {
+                Text(text = stringResource(R.string.editor_replace_all))
+            }
+        }
+    }
+    }
 }
 
 data class FileStats(
@@ -358,6 +410,10 @@ internal fun EditorActionBar(
     onReload: () -> Unit,
     onFullscreen: () -> Unit,
     pdfMode: Boolean = false,
+    canUndo: Boolean = false,
+    canRedo: Boolean = false,
+    onUndo: () -> Unit = {},
+    onRedo: () -> Unit = {},
 ) {
     BoxWithConstraints(
         modifier = Modifier
@@ -403,6 +459,22 @@ internal fun EditorActionBar(
                     onClick = onFullscreen,
                 )
             } else {
+                if (tabOrdinal == EditorTab.EDIT.ordinal) {
+                    EditorActionButton(
+                        icon = Icons.AutoMirrored.Rounded.Undo,
+                        labelRes = R.string.editor_action_undo,
+                        compact = compact,
+                        onClick = onUndo,
+                        enabled = canUndo,
+                    )
+                    EditorActionButton(
+                        icon = Icons.AutoMirrored.Rounded.Redo,
+                        labelRes = R.string.editor_action_redo,
+                        compact = compact,
+                        onClick = onRedo,
+                        enabled = canRedo,
+                    )
+                }
                 EditorActionButton(
                     icon = Icons.Rounded.ContentCopy,
                     labelRes = R.string.editor_action_copy,

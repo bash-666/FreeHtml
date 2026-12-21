@@ -59,6 +59,8 @@ val supportedMimeTypes: Array<String> = arrayOf(
     "application/javascript",
     "text/javascript",
     "application/x-javascript",
+    "text/markdown",
+    "text/x-markdown",
     "application/pdf",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 )

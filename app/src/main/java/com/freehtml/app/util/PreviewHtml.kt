@@ -10,6 +10,7 @@ fun previewHtmlFor(type: DocumentType?, content: String): String = when (type) {
     DocumentType.HTML, DocumentType.DOCX -> content.ifBlank { emptyDocument() }
     DocumentType.CSS -> cssDocument(content)
     DocumentType.JS -> javascriptDocument(content)
+    DocumentType.MARKDOWN -> markdownDocument(content)
     DocumentType.JSON, DocumentType.TXT -> textDocument(content)
     DocumentType.PDF, null -> emptyDocument()
 }
@@ -180,4 +181,59 @@ private fun escapeHtml(value: String): String = buildString(value.length) {
             else -> append(character)
         }
     }
+}
+
+private fun markdownDocument(markdown: String): String {
+    if (markdown.isBlank()) return emptyDocument()
+    return """
+        <!DOCTYPE html>
+        <html lang="es">
+        <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <style>
+        :root { color-scheme: light; }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 24px 18px 40px;
+            background: #ffffff;
+            color: #1f2328;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            line-height: 1.6;
+            overflow-wrap: anywhere;
+        }
+        h1, h2 { border-bottom: 1px solid #d0d7de; padding-bottom: 6px; }
+        code {
+            background: #eff1f3;
+            border-radius: 6px;
+            padding: 2px 6px;
+            font-family: ui-monospace, Menlo, Consolas, monospace;
+            font-size: 0.9em;
+        }
+        pre {
+            background: #f6f8fa;
+            border-radius: 12px;
+            padding: 14px;
+            overflow-x: auto;
+        }
+        pre code { background: none; padding: 0; }
+        blockquote {
+            margin: 0;
+            padding: 2px 14px;
+            border-left: 4px solid #d0d7de;
+            color: #59636e;
+        }
+        table { border-collapse: collapse; display: block; overflow-x: auto; }
+        th, td { border: 1px solid #d0d7de; padding: 6px 12px; }
+        img { max-width: 100%; }
+        a { color: #0969da; }
+        hr { border: none; border-top: 1px solid #d0d7de; }
+        </style>
+        </head>
+        <body>
+        ${markdownToHtml(markdown)}
+        </body>
+        </html>
+    """.trimIndent()
 }

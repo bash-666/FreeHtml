@@ -45,6 +45,12 @@ enum class DocumentType(
         isEditable = true,
         hasPreview = false,
     ),
+    MARKDOWN(
+        extension = "md",
+        mimeType = "text/markdown",
+        isEditable = true,
+        hasPreview = true,
+    ),
     PDF(
         extension = "pdf",
         mimeType = "application/pdf",
@@ -69,6 +75,7 @@ enum class DocumentType(
             JSON -> "json"
             CSS -> "css"
             JS -> "javascript"
+            MARKDOWN -> "markdown"
             PDF, DOCX -> "plaintext"
         }
 
@@ -87,6 +94,7 @@ enum class DocumentType(
             </html>
         """.trimIndent() + "\n"
 
+        MARKDOWN -> "# Nuevo documento\n\nEscribe aquí.\n"
         CSS -> "/* Nuevo estilo */\n"
         JS -> "// Nuevo script\n"
         JSON -> "{\n  \n}\n"
@@ -100,7 +108,10 @@ enum class DocumentType(
             extension
                 ?.lowercase()
                 ?.removePrefix(".")
-                ?.let { ext -> entries.firstOrNull { it.extension == ext } }
+                ?.let { ext ->
+                    if (ext == "markdown") MARKDOWN
+                    else entries.firstOrNull { it.extension == ext }
+                }
 
         fun fromFileName(fileName: String?): DocumentType? =
             fromExtension(fileName?.substringAfterLast('.', missingDelimiterValue = ""))
@@ -111,6 +122,7 @@ enum class DocumentType(
                 ?: when (mimeType.lowercase()) {
                     "text/javascript", "application/x-javascript" -> JS
                     "application/xhtml+xml" -> HTML
+                    "text/x-markdown" -> MARKDOWN
                     else -> null
                 }
         }

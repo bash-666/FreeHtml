@@ -39,7 +39,9 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Refresh
 import com.freehtml.app.ui.icons.Remove
+import com.freehtml.app.ui.icons.Redo
 import com.freehtml.app.ui.icons.Save
+import com.freehtml.app.ui.icons.Undo
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -131,6 +133,66 @@ class EditorTextState {
     var highlightOverride by mutableStateOf<Boolean?>(null)
     /** Incremented when the file is (re)loaded; used to reset windowed editing. */
     var epoch by mutableStateOf(0)
+
+    private var undoStack by mutableStateOf<List<TextFieldValue>>(emptyList())
+    private var redoStack by mutableStateOf<List<TextFieldValue>>(emptyList())
+    private var lastRecordedAt = 0L
+
+    val canUndo: Boolean get() = undoStack.isNotEmpty()
+    val canRedo: Boolean get() = redoStack.isNotEmpty()
+
+    /** Carga un archivo nuevo: limpia el historial. */
+    fun reset(newValue: TextFieldValue) {
+        value = newValue
+        undoStack = emptyList()
+        redoStack = emptyList()
+        lastRecordedAt = 0L
+    }
+
+    /**
+     * Aplica una edición del usuario guardando el estado anterior para
+     * deshacer. Las ráfagas de tecleo se agrupan en un solo paso: solo se
+     * guarda un punto nuevo si pasó más de un segundo, si el cambio es
+     * grande o si se insertó un salto de línea.
+     */
+    fun applyUserEdit(newValue: TextFieldValue) {
+        if (newValue.text != value.text) {
+            val now = System.currentTimeMillis()
+            val bigChange = kotlin.math.abs(newValue.text.length - value.text.length) > 20
+            val newline = newValue.text.count { it == '\n' } !=
+                value.text.count { it == '\n' }
+            if (undoStack.isEmpty() || now - lastRecordedAt > 1_000 || bigChange || newline) {
+                undoStack = (undoStack + value).takeLast(MAX_HISTORY)
+                lastRecordedAt = now
+            }
+            redoStack = emptyList()
+        }
+        value = newValue
+    }
+
+    /** Deshace y devuelve el texto resultante, o null si no hay historial. */
+    fun undo(): String? {
+        val previous = undoStack.lastOrNull() ?: return null
+        undoStack = undoStack.dropLast(1)
+        redoStack = redoStack + value
+        value = previous
+        lastRecordedAt = 0L
+        return previous.text
+    }
+
+    /** Rehace y devuelve el texto resultante, o null si no hay historial. */
+    fun redo(): String? {
+        val next = redoStack.lastOrNull() ?: return null
+        redoStack = redoStack.dropLast(1)
+        undoStack = undoStack + value
+        value = next
+        lastRecordedAt = 0L
+        return next.text
+    }
+
+    private companion object {
+        const val MAX_HISTORY = 100
+    }
 }
 
 private const val HIGHLIGHT_CHAR_LIMIT = 50_000
@@ -188,6 +250,7 @@ fun EditorScreen(
 
     var searchActive by rememberSaveable(uri) { mutableStateOf(false) }
     var searchQuery by rememberSaveable(uri) { mutableStateOf("") }
+    var replaceQuery by rememberSaveable(uri) { mutableStateOf("") }
     var findResults by remember(uri) { mutableStateOf<List<IntRange>>(emptyList()) }
     var findIndex by rememberSaveable(uri) { mutableIntStateOf(0) }
     var viewJumpLine by remember(uri) { mutableIntStateOf(-1) }
@@ -229,6 +292,46 @@ fun EditorScreen(
         }
     }
 
+
+    fun replaceCurrent() {
+        val range = findResults.getOrNull(findIndex) ?: return
+        if (selectedTab != EditorTab.EDIT.ordinal) return
+        val current = editorText.value
+        val newText = current.text.replaceRange(range.first, range.last + 1, replaceQuery)
+        val cursor = range.first + replaceQuery.length
+        editorText.applyUserEdit(
+            current.copy(text = newText, selection = TextRange(cursor)),
+        )
+        viewModel.onContentChange(newText, immediate = true)
+        findResults = findMatches(newText, searchQuery)
+        if (findResults.isNotEmpty()) {
+            jumpToMatch(findIndex.coerceAtMost(findResults.size - 1))
+        }
+    }
+
+    fun replaceAll() {
+        if (selectedTab != EditorTab.EDIT.ordinal || searchQuery.isEmpty()) return
+        val current = editorText.value
+        val count = findMatches(current.text, searchQuery).size
+        if (count == 0) return
+        val newText = current.text.replace(searchQuery, replaceQuery, ignoreCase = true)
+        editorText.applyUserEdit(
+            current.copy(
+                text = newText,
+                selection = TextRange(
+                    current.selection.start.coerceAtMost(newText.length),
+                ),
+            ),
+        )
+        viewModel.onContentChange(newText, immediate = true)
+        findResults = emptyList()
+        coroutineScope.launch {
+            snackbarHostState.showSnackbar(
+                context.getString(R.string.editor_replaced_count, count),
+            )
+        }
+    }
+
     var zoomMenuExpanded by rememberSaveable(uri) { mutableStateOf(false) }
 
     fun setZoom(value: Float) {
@@ -253,7 +356,7 @@ fun EditorScreen(
 
     LaunchedEffect(uiState.isLoading, uiState.error) {
         if (!uiState.isLoading && uiState.error == null) {
-            editorText.value = TextFieldValue(uiState.content)
+            editorText.reset(TextFieldValue(uiState.content))
             editorText.epoch += 1
             editorText.highlightOverride = null
         }
@@ -562,6 +665,18 @@ fun EditorScreen(
                     }
                 },
                 onSearchClose = { searchActive = false },
+                replaceQuery = replaceQuery,
+                onReplaceQueryChange = { replaceQuery = it },
+                onReplaceCurrent = { replaceCurrent() },
+                onReplaceAll = { replaceAll() },
+                canUndo = editorText.canUndo,
+                canRedo = editorText.canRedo,
+                onUndo = {
+                    editorText.undo()?.let { viewModel.onContentChange(it, immediate = true) }
+                },
+                onRedo = {
+                    editorText.redo()?.let { viewModel.onContentChange(it, immediate = true) }
+                },
                 onTabSelected = { tab ->
                     if (
                         selectedTab == EditorTab.EDIT.ordinal &&
@@ -770,7 +885,7 @@ internal fun CodeEditor(
         ?: (value.text.length <= HIGHLIGHT_CHAR_LIMIT)
     val handleValueChange: (TextFieldValue) -> Unit = remember(editorText, onValueChange) {
         { newValue: TextFieldValue ->
-            editorText.value = newValue
+            editorText.applyUserEdit(newValue)
             onValueChange(newValue.text)
         }
     }
@@ -919,9 +1034,11 @@ private fun WindowedCodeEditor(
                 )
                 val cursorGlobal = window.charStart +
                     newValue.selection.end.coerceIn(0, newValue.text.length)
-                editorText.value = editorText.value.copy(
-                    text = newFull,
-                    selection = TextRange(cursorGlobal),
+                editorText.applyUserEdit(
+                    editorText.value.copy(
+                        text = newFull,
+                        selection = TextRange(cursorGlobal),
+                    ),
                 )
                 onValueChange(newFull)
 

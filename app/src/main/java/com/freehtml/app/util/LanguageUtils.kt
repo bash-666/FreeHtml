@@ -14,7 +14,8 @@ fun languageForFileName(fileName: String): String {
         "css" -> "css"
         "js", "mjs", "cjs", "jsx" -> "javascript"
         "json" -> "json"
-        "txt", "text", "md", "markdown" -> "plaintext"
+        "md", "markdown" -> "markdown"
+        "txt", "text" -> "plaintext"
         else -> "plaintext"
     }
 }

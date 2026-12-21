@@ -36,6 +36,8 @@
                 <data android:mimeType="application/javascript" />
                 <data android:mimeType="text/javascript" />
                 <data android:mimeType="application/x-javascript" />
+                <data android:mimeType="text/markdown" />
+                <data android:mimeType="text/x-markdown" />
                 <data android:mimeType="application/pdf" />
                 <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
             </intent-filter>

@@ -57,6 +57,12 @@
     <string name="editor_action_search">Pesquisar</string>
     <string name="editor_action_zoom">Zoom</string>
     <string name="editor_search_hint">Pesquisar no código…</string>
+    <string name="editor_action_undo">Desfazer</string>
+    <string name="editor_action_redo">Refazer</string>
+    <string name="editor_replace_hint">Substituir por…</string>
+    <string name="editor_replace">Substituir</string>
+    <string name="editor_replace_all">Todos</string>
+    <string name="editor_replaced_count">%1$d substituições</string>
     <string name="editor_info_strip">Linhas: %1$d · Peso: %2$s · Elementos: %3$d</string>
     <string name="editor_exit_fullscreen">Sair da tela cheia</string>
     <string name="editor_copied">Código copiado.</string>
